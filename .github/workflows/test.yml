@@ -1,0 +1,51 @@
+name: self-test
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    name: smoke (${{ matrix.runner }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-latest, ubuntu-22.04]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Show runner kernel
+        run: uname -a
+
+      - name: Run check (allow vulnerable result)
+        shell: bash
+        run: |
+          set +e
+          python3 ./check.py
+          rc=$?
+          set -e
+          case $rc in
+            0)
+              echo "::notice::Runner kernel not vulnerable -- detector returned 0"
+              ;;
+            100)
+              echo "::warning::Runner kernel is vulnerable to CVE-2026-31431 (rc=100). Expected for unpatched runners."
+              ;;
+            *)
+              echo "::error::Detector failed unexpectedly (rc=$rc)"
+              exit 1
+              ;;
+          esac
+
+  action-self-use:
+    name: action self-use
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Use this action
+        uses: ./
+        with:
+          fail-on-vulnerable: 'false'

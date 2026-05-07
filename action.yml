@@ -1,0 +1,46 @@
+name: 'Copy Fail Check (CVE-2026-31431)'
+description: 'Runtime detector for the Copy Fail Linux kernel local privilege escalation. Fails the workflow if the runner kernel is vulnerable.'
+author: 'ANIMARUM Cyber Team'
+
+branding:
+  icon: 'shield'
+  color: 'purple'
+
+inputs:
+  fail-on-vulnerable:
+    description: 'If "true" (default), exit non-zero when the kernel is vulnerable. If "false", report the result but always exit 0.'
+    required: false
+    default: 'true'
+
+outputs:
+  status:
+    description: 'One of: vulnerable, clean, unreachable, error'
+    value: ${{ steps.check.outputs.status }}
+
+runs:
+  using: composite
+  steps:
+    - id: check
+      shell: bash
+      run: |
+        set +e
+        python3 ${{ github.action_path }}/check.py
+        rc=$?
+        set -e
+
+        case "$rc" in
+          100)
+            echo "status=vulnerable" >> "$GITHUB_OUTPUT"
+            echo "::error title=Copy Fail (CVE-2026-31431)::Runner kernel is vulnerable"
+            if [ "${{ inputs.fail-on-vulnerable }}" = "true" ]; then exit 1; fi
+            ;;
+          0)
+            echo "status=clean" >> "$GITHUB_OUTPUT"
+            echo "::notice title=Copy Fail (CVE-2026-31431)::Runner kernel is not vulnerable or AF_ALG path is blocked"
+            ;;
+          *)
+            echo "status=error" >> "$GITHUB_OUTPUT"
+            echo "::error title=Copy Fail check failed::Detector exited with code $rc"
+            exit "$rc"
+            ;;
+        esac
